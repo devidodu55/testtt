@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>IP Debug</title>
+</head>
+<body>
+  <h1>Bienvenue</h1>
+  <script>
+    function fetchIP() {
+      fetch('/ip')
+        .then(response => response.json())
+        .then(data => {
+          console.log("IP détectée (client) :", data.ip);
+        })
+        .catch(error => {
+          console.error("Erreur IP client :", error);
+        });
+    }
+
+    // Boucle toutes les 3 secondes
+    fetchIP(); // appel initial
+    setInterval(fetchIP, 3000);
+  </script>
+</body>
+</html>
