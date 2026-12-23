@@ -1,0 +1,77 @@
+COMMANDES A LANCER SUR LA PI - Porte 2 (Prefably Live)
+=====================================================
+Remplacer <code> par le code de session affiche par LiveBridge sur le PC.
+Lancer seulement APRES : LiveBridge du PC affiche "Ready" ET Unity affiche "Live".
+
+
+0. VERIFIER LE RESEAU (adresse differente de celle du PC)
+--------------------------------------------------------
+curl -4 https://ifconfig.me
+
+
+TEST A : deux reseaux, connexion directe
+========================================
+
+Terminal 1 (pont LiveBridge) - attendre "session_file_written", noter la ligne "route" :
+
+cd ~/live && mkdir -p logs
+xvfb-run -a livebridge/LiveBridge-linux-arm64/LiveBridge --join <code> --headless --name Pi --session-file ~/live/session.json --log ~/live/logs/pi-A.jsonl --signal=wss://live.prefably.app
+
+Terminal 2 (faux participant) - nouveau terminal, ou dans tmux : Ctrl+B puis C :
+
+cd ~/live && remote/linux-arm64/SceneCollab.Remote --live --name Pi --session-file ~/live/session.json --target Cube --every 2 | tee logs/remote-A.log
+
+A voir :
+- Unity : "Pi" dans la liste, le Cube avance toutes les 2 s puis revient
+- Pi : lignes "-> Cube to ... accepted in ... ms"
+- Deplacer / renommer / creer un AUTRE objet dans Unity : ligne "<- David: ..." sur la Pi
+- Selectionner le Cube dans Unity : "REFUSED: locked" sur la Pi (normal, c'est le verrou)
+Laisser tourner 10 minutes. Puis Ctrl+C dans le terminal 2 (noter la ligne SUMMARY),
+puis Ctrl+C dans le terminal 1. Garder le PC tel quel pour les tests B et C (meme code).
+
+
+TEST B : relais force (TURN)
+============================
+
+Terminal 1 :
+
+cd ~/live
+xvfb-run -a livebridge/LiveBridge-linux-arm64/LiveBridge --join <code> --headless --relay-only --name Pi --session-file ~/live/session.json --log ~/live/logs/pi-B.jsonl --signal=wss://live.prefably.app
+
+Terminal 2 :
+
+cd ~/live && remote/linux-arm64/SceneCollab.Remote --live --name Pi --session-file ~/live/session.json --target Cube --every 2 | tee logs/remote-B.log
+
+A voir : ligne "route" = "relayed (relay/...)", et les memes echanges qu'au test A (un peu plus lents).
+Puis Ctrl+C dans les deux terminaux.
+
+
+TEST C : coupure de 20 secondes
+===============================
+
+Terminal 1 :
+
+cd ~/live
+xvfb-run -a livebridge/LiveBridge-linux-arm64/LiveBridge --join <code> --headless --name Pi --session-file ~/live/session.json --log ~/live/logs/pi-C.jsonl --signal=wss://live.prefably.app
+
+Terminal 2 :
+
+cd ~/live && remote/linux-arm64/SceneCollab.Remote --live --name Pi --session-file ~/live/session.json --target Cube --every 2 | tee logs/remote-C.log
+
+Ensuite (c'est le PC qui est en 5G) :
+1. Sur le telephone, couper les DONNEES MOBILES (garder le partage Wi-Fi allume).
+2. Compter 20 s. Pendant ce temps, deplacer un objet dans Unity.
+3. Remettre les donnees mobiles, noter l'heure.
+A voir sur la Pi : "OFFLINE", puis tout seul "ONLINE as guest (connection 2)" et "SCENE READY".
+Dans Unity : court "Synchronizing" puis "Live", l'objet deplace est a sa place.
+Noter le temps entre le retour du reseau et "ONLINE".
+
+Pour finir : fermer la fenetre LiveBridge du PC. La Pi doit afficher "session over: room_closed".
+
+
+EN CAS DE PROBLEME
+==================
+- Erreur "sandbox" :
+  cd ~/live/livebridge/LiveBridge-linux-arm64 && sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox
+- Bibliotheque manquante : envoyer le message exact.
+- A renvoyer a la fin : le dossier ~/live/logs, les lignes "route" et "SUMMARY" de chaque test.
